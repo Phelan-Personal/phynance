@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
-// Force this route to be dynamic — we don't want any caching of cron pings.
+// Force this route to be dynamic — we never want a cached cron ping.
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 const TABLES = [
   "financial_settings",
@@ -12,20 +13,33 @@ const TABLES = [
 ];
 
 /**
- * Daily keepalive ping. Vercel Cron hits this once a day (see vercel.json)
- * and we make a cheap query against each main Supabase table so the project
- * keeps recording activity and doesn't auto-pause on the free tier.
+ * Daily keepalive ping.
  *
- * Auth: Vercel automatically attaches `Authorization: Bearer ${CRON_SECRET}`
- * to scheduled cron requests when CRON_SECRET is set as an env var on the
- * project. If the env var isn't set, the route accepts unauthenticated
- * requests too — handy for local testing.
+ * Runs from two independent triggers so a failure in one doesn't put the DB
+ * to sleep:
+ *   1. Vercel Cron (see vercel.json) — hits this at 12:00 UTC daily
+ *   2. GitHub Actions workflow (.github/workflows/keepalive.yml) — hits this
+ *      at a different time as a backup
+ *
+ * It runs real SELECT queries against multiple tables (not head-only counts,
+ * which may not register as full DB activity in Supabase's pause detection),
+ * plus an auth.getUser() call to touch the auth endpoint too.
+ *
+ * Auth options:
+ *   - Header: `Authorization: Bearer ${CRON_SECRET}` (Vercel attaches this
+ *     automatically to scheduled cron requests when CRON_SECRET is set)
+ *   - Query:  `?key=${CRON_SECRET}` (easier for GitHub Actions curl)
+ *   - No auth required when CRON_SECRET isn't set (for local testing)
  */
 export async function GET(request: NextRequest) {
   const expected = process.env.CRON_SECRET;
   if (expected) {
-    const got = request.headers.get("authorization") ?? "";
-    if (got !== `Bearer ${expected}`) {
+    const headerAuth = request.headers.get("authorization") ?? "";
+    const queryAuth = request.nextUrl.searchParams.get("key") ?? "";
+    const bearerOk = headerAuth === `Bearer ${expected}`;
+    const queryOk = queryAuth === expected;
+    if (!bearerOk && !queryOk) {
+      console.warn("[keepalive] unauthorized ping attempt");
       return new NextResponse("Unauthorized", { status: 401 });
     }
   }
@@ -33,39 +47,59 @@ export async function GET(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) {
+    const msg =
+      "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY";
+    console.error("[keepalive]", msg);
     return NextResponse.json(
-      {
-        ok: false,
-        error: "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY",
-      },
+      { ok: false, error: msg },
       { status: 500 }
     );
   }
 
-  // Use the service role so the ping doesn't depend on RLS or a session.
   const supabase = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const results: Record<string, { count?: number; error?: string }> = {};
+  const timestamp = new Date().toISOString();
+  const results: Record<
+    string,
+    { ok: boolean; rows?: number; error?: string }
+  > = {};
+
+  // Real SELECT queries — return actual rows (limit 1) so Supabase sees these
+  // as unambiguous database activity, not metadata pings.
   for (const table of TABLES) {
-    const { count, error } = await supabase
-      .from(table)
-      .select("id", { count: "exact", head: true });
-    if (error) {
-      results[table] = { error: error.message };
-    } else {
-      results[table] = { count: count ?? 0 };
+    try {
+      const { data, error } = await supabase
+        .from(table)
+        .select("id")
+        .limit(1);
+      if (error) {
+        results[table] = { ok: false, error: error.message };
+      } else {
+        results[table] = { ok: true, rows: data?.length ?? 0 };
+      }
+    } catch (e) {
+      results[table] = { ok: false, error: (e as Error).message };
     }
   }
 
-  const anyError = Object.values(results).some((r) => r.error);
+  // Also ping auth (different endpoint from the DB REST API).
+  try {
+    const { error } = await supabase.auth.getUser();
+    results["auth"] = { ok: !error, error: error?.message };
+  } catch (e) {
+    results["auth"] = { ok: false, error: (e as Error).message };
+  }
+
+  const anyError = Object.values(results).some((r) => !r.ok);
+  console.log(
+    `[keepalive] ${timestamp} ${anyError ? "PARTIAL" : "OK"}`,
+    JSON.stringify(results)
+  );
+
   return NextResponse.json(
-    {
-      ok: !anyError,
-      timestamp: new Date().toISOString(),
-      results,
-    },
+    { ok: !anyError, timestamp, results },
     { status: anyError ? 207 : 200 }
   );
 }
