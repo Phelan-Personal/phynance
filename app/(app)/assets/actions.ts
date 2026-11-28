@@ -33,6 +33,13 @@ export async function upsertAsset(formData: FormData) {
       ? rawUrl
       : `https://${rawUrl}`
     : null;
+  // The checkbox only appears in the form when units mode is on; when it's
+  // present and unchecked, the form data has no entry at all. Treat an
+  // explicit "off" as false; any present value as true; default to true.
+  const autoUpdateRaw = formData.get("auto_update_price");
+  const auto_update_price = trackUnits
+    ? autoUpdateRaw === "on" || autoUpdateRaw === "true"
+    : false;
 
   if (!name) throw new Error("Name is required");
 
@@ -55,6 +62,7 @@ export async function upsertAsset(formData: FormData) {
     units,
     price_per_unit,
     link_url,
+    auto_update_price,
     notes,
   };
 

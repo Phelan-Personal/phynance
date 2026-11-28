@@ -184,6 +184,9 @@ create table if not exists assets (
   units numeric not null default 1,              -- 1 for savings; share/coin count otherwise
   price_per_unit numeric not null default 0,     -- $ per unit (for savings, = total balance)
   link_url text,                                 -- broker/bank login URL
+  last_price_update timestamptz,                 -- when the cron last refreshed this price
+  last_price_source text,                        -- "yahoo", "manual", etc.
+  auto_update_price boolean not null default true, -- opt out of auto-updates per asset
   notes text,
   created_at timestamptz default now(),
   updated_at timestamptz default now()
@@ -234,6 +237,17 @@ create table if not exists next_steps (
   due_date date,
   source_key text,
   created_at timestamptz default now()
+);
+
+-- Historical asset price snapshots (written by the daily price cron)
+create table if not exists asset_price_history (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users not null,
+  asset_id uuid references assets on delete cascade not null,
+  symbol text,
+  price numeric not null,
+  source text,
+  recorded_at timestamptz not null default now()
 );
 
 -- =============================================

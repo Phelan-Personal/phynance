@@ -233,9 +233,22 @@ export type Asset = {
   units: number;
   price_per_unit: number;
   link_url: string | null;
+  last_price_update: string | null;
+  last_price_source: string | null;
+  auto_update_price: boolean;
   notes: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type AssetPriceHistory = {
+  id: string;
+  user_id: string;
+  asset_id: string;
+  symbol: string | null;
+  price: number;
+  source: string | null;
+  recorded_at: string;
 };
 
 export function assetValue(a: { units: number; price_per_unit: number }): number {

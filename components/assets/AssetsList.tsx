@@ -230,6 +230,18 @@ function AssetRow({
             × {fmtCurrency(Number(asset.price_per_unit))}
           </div>
         )}
+        {asset.last_price_update && Number(asset.units) > 1 && (
+          <div className="mt-0.5 text-[10px] text-[var(--muted-foreground)]">
+            Price updated{" "}
+            {new Date(asset.last_price_update).toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+            })}
+            {asset.last_price_source && (
+              <span className="opacity-70"> · {asset.last_price_source}</span>
+            )}
+          </div>
+        )}
         {asset.notes && (
           <div className="mt-0.5 text-[11px] text-[var(--muted-foreground)] truncate">
             {asset.notes}
@@ -466,6 +478,19 @@ function AssetForm({
               spellCheck={false}
             />
           </Field>
+          {effectiveTrack && (
+            <label className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                name="auto_update_price"
+                defaultChecked={asset?.auto_update_price ?? true}
+              />
+              <span>
+                Auto-update price daily from Yahoo Finance (uses the symbol
+                above). Uncheck to pin a manual price.
+              </span>
+            </label>
+          )}
           <Field label="Notes">
             <input name="notes" defaultValue={asset?.notes ?? ""} />
           </Field>
