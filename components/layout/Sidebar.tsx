@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
@@ -119,6 +120,13 @@ export function Sidebar({ email }: { email: string }) {
       {/* Mobile top bar */}
       <div className="md:hidden fixed top-0 left-0 right-0 z-30 flex items-center justify-between border-b border-[var(--border)] bg-[var(--background)] px-4 py-3">
         <div className="flex items-center gap-2 min-w-0">
+          <Image
+            src="/logo.png"
+            alt=""
+            width={20}
+            height={20}
+            className="rounded-[4px] shrink-0"
+          />
           <span className="text-[10px] uppercase tracking-wider text-[var(--muted-foreground)]">
             Phynance
           </span>
@@ -137,10 +145,19 @@ export function Sidebar({ email }: { email: string }) {
 
       {/* Desktop sidebar */}
       <aside className="hidden md:flex w-[240px] shrink-0 flex-col border-r border-[var(--border)] bg-[var(--muted)]">
-        <div className="px-4 py-4 border-b border-[var(--border)]">
-          <div className="text-lg font-semibold tracking-tight">Phynance</div>
-          <div className="text-[10px] text-[var(--muted-foreground)] mt-0.5">
-            Cashflow & debt planning
+        <div className="px-4 py-4 border-b border-[var(--border)] flex items-center gap-2.5">
+          <Image
+            src="/logo.png"
+            alt=""
+            width={32}
+            height={32}
+            className="rounded-md shrink-0"
+          />
+          <div className="min-w-0">
+            <div className="text-lg font-semibold tracking-tight leading-tight">Phynance</div>
+            <div className="text-[10px] text-[var(--muted-foreground)] mt-0.5">
+              Cashflow & debt planning
+            </div>
           </div>
         </div>
         {nav}
@@ -156,7 +173,16 @@ export function Sidebar({ email }: { email: string }) {
           />
           <aside className="relative ml-auto flex h-full w-[260px] flex-col bg-[var(--background)] border-l border-[var(--border)]">
             <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
-              <span className="font-semibold">Phynance</span>
+              <div className="flex items-center gap-2">
+                <Image
+                  src="/logo.png"
+                  alt=""
+                  width={24}
+                  height={24}
+                  className="rounded-[5px]"
+                />
+                <span className="font-semibold">Phynance</span>
+              </div>
               <button
                 onClick={() => setOpen(false)}
                 aria-label="Close menu"
