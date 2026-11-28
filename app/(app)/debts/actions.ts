@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { refreshTodaysSnapshot } from "@/lib/snapshots";
 
 const PATHS_TO_REVAL = ["/", "/debts", "/strategy", "/house-goal", "/income"];
 
@@ -102,6 +103,7 @@ export async function upsertDebt(formData: FormData) {
       throw new Error(error.message);
     }
   }
+  await refreshTodaysSnapshot(supabase, user.id);
   reval();
 }
 
@@ -116,5 +118,6 @@ export async function deleteDebt(id: string) {
     console.error("[debts] delete failed:", error.message);
     throw new Error(error.message);
   }
+  await refreshTodaysSnapshot(supabase, user.id);
   reval();
 }

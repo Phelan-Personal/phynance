@@ -175,3 +175,96 @@ export async function writeDailySnapshots(
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
+
+/**
+ * Refreshes today's snapshot for a single user, after a mutation.
+ * Idempotent — called at the end of every server action that changes
+ * debts, assets, or payments. Multiple calls the same day just
+ * overwrite today's row with the latest state.
+ *
+ * Safe to call with the regular authenticated supabase client; RLS
+ * naturally limits the SELECT to the user's own rows.
+ */
+export async function refreshTodaysSnapshot(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<void> {
+  const today = new Date().toISOString().slice(0, 10);
+
+  const [assetsRes, debtsRes] = await Promise.all([
+    supabase
+      .from("assets")
+      .select("type,units,price_per_unit")
+      .eq("user_id", userId),
+    supabase
+      .from("debts")
+      .select("id,type,balance,credit_limit,is_paid_off")
+      .eq("user_id", userId),
+  ]);
+  if (assetsRes.error || debtsRes.error) return;
+
+  const assets = (assetsRes.data ?? []) as Array<{
+    type: AssetRow["type"];
+    units: number;
+    price_per_unit: number;
+  }>;
+  const debts = (debtsRes.data ?? []) as Array<{
+    id: string;
+    type: "personal" | "business";
+    balance: number;
+    credit_limit: number | null;
+    is_paid_off: boolean | null;
+  }>;
+
+  const activeDebts = debts.filter((d) => !d.is_paid_off);
+  const totalAssets = assets.reduce(
+    (s, a) => s + Number(a.units) * Number(a.price_per_unit),
+    0
+  );
+  const liquidCash = assets
+    .filter((a) => a.type === "bank_account" || a.type === "savings")
+    .reduce((s, a) => s + Number(a.units) * Number(a.price_per_unit), 0);
+  const totalDebt = activeDebts.reduce((s, d) => s + Number(d.balance), 0);
+  const totalDebtBusiness = activeDebts
+    .filter((d) => d.type === "business")
+    .reduce((s, d) => s + Number(d.balance), 0);
+  const totalDebtPersonal = activeDebts
+    .filter((d) => d.type === "personal")
+    .reduce((s, d) => s + Number(d.balance), 0);
+
+  await supabase.from("financial_snapshots").upsert(
+    {
+      user_id: userId,
+      snapshot_date: today,
+      total_assets: round2(totalAssets),
+      total_debt: round2(totalDebt),
+      total_debt_business: round2(totalDebtBusiness),
+      total_debt_personal: round2(totalDebtPersonal),
+      liquid_cash: round2(liquidCash),
+      net_worth: round2(totalAssets - totalDebt),
+      asset_count: assets.length,
+      debt_count: activeDebts.length,
+    },
+    { onConflict: "user_id,snapshot_date" }
+  );
+
+  if (activeDebts.length > 0) {
+    await supabase.from("debt_snapshots").upsert(
+      activeDebts.map((d) => {
+        const limit =
+          d.credit_limit != null ? Number(d.credit_limit) : null;
+        const util =
+          limit && limit > 0 ? (Number(d.balance) / limit) * 100 : null;
+        return {
+          user_id: userId,
+          debt_id: d.id,
+          snapshot_date: today,
+          balance: round2(Number(d.balance)),
+          credit_limit: limit,
+          utilization_pct: util != null ? round2(util) : null,
+        };
+      }),
+      { onConflict: "debt_id,snapshot_date" }
+    );
+  }
+}

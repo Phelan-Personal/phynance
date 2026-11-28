@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { refreshTodaysSnapshot } from "@/lib/snapshots";
 
 const PATHS = ["/", "/debts", "/strategy", "/house-goal", "/income"];
 const reval = () => PATHS.forEach((p) => revalidatePath(p));
@@ -71,6 +72,7 @@ export async function logDebtPayment(formData: FormData) {
     throw new Error(updateErr.message);
   }
 
+  await refreshTodaysSnapshot(supabase, user.id);
   reval();
 }
 
@@ -115,5 +117,6 @@ export async function deleteDebtPayment(paymentId: string) {
       .eq("user_id", user.id);
   }
 
+  await refreshTodaysSnapshot(supabase, user.id);
   reval();
 }

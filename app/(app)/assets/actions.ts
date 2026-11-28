@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { refreshTodaysSnapshot } from "@/lib/snapshots";
 
 const PATHS = ["/", "/assets", "/house-goal"];
 const reval = () => PATHS.forEach((p) => revalidatePath(p));
@@ -85,6 +86,7 @@ export async function upsertAsset(formData: FormData) {
       throw new Error(error.message);
     }
   }
+  await refreshTodaysSnapshot(supabase, user.id);
   reval();
 }
 
@@ -99,6 +101,7 @@ export async function deleteAsset(id: string) {
     console.error("[assets] delete failed:", error.message);
     throw new Error(error.message);
   }
+  await refreshTodaysSnapshot(supabase, user.id);
   reval();
 }
 
@@ -110,5 +113,6 @@ export async function updateAssetPrice(id: string, price_per_unit: number) {
     .eq("id", id)
     .eq("user_id", user.id);
   if (error) throw new Error(error.message);
+  await refreshTodaysSnapshot(supabase, user.id);
   reval();
 }
