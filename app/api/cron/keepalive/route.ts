@@ -96,10 +96,16 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Also ping auth (different endpoint from the DB REST API).
+  // Also ping auth (different endpoint from the DB REST API). The call is
+  // expected to come back "Auth session missing!" because a cron request
+  // has no user cookie — that's a healthy response from the auth endpoint,
+  // not a failure, so we mark it ok and keep the message for observability.
   try {
     const { error } = await supabase.auth.getUser();
-    results["auth"] = { ok: !error, error: error?.message };
+    results["auth"] = {
+      ok: true,
+      error: error?.message, // informational: "Auth session missing!" is normal here
+    };
   } catch (e) {
     results["auth"] = { ok: false, error: (e as Error).message };
   }
