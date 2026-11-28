@@ -9,14 +9,20 @@ export const fmtCurrency = (n: number) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format(Number.isFinite(n) ? n : 0);
 
-export const fmtCurrencyExact = (n: number) =>
+// Kept as an alias for existing callers; fmtCurrency already shows cents.
+export const fmtCurrencyExact = fmtCurrency;
+
+// Rounded-to-the-dollar version, for places where cents just clutter
+// (big headline totals, chart tooltips with lots of series, etc.).
+export const fmtCurrencyRounded = (n: number) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
-    minimumFractionDigits: 2,
+    maximumFractionDigits: 0,
   }).format(Number.isFinite(n) ? n : 0);
 
 export const fmtPct = (n: number) => `${(Number.isFinite(n) ? n : 0).toFixed(1)}%`;

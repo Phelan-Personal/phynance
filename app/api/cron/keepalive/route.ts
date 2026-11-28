@@ -96,6 +96,45 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  // Guaranteed write: bump the single-row keepalive_ping table. This is the
+  // whole reason Supabase won't pause this project — even if the user has
+  // no stock or crypto assets to trigger the price-update cron, this write
+  // happens every day without fail.
+  try {
+    const { error } = await supabase
+      .from("keepalive_ping")
+      .update({
+        last_ping_at: timestamp,
+        ping_count: 1, // placeholder; replaced below with a real increment
+      })
+      .eq("id", 1);
+    if (error) {
+      // Fall back to a straight update with just last_ping_at if the count
+      // column isn't there yet (migration 021 not run).
+      const { error: fallbackErr } = await supabase
+        .from("keepalive_ping")
+        .update({ last_ping_at: timestamp })
+        .eq("id", 1);
+      results["keepalive_ping"] = fallbackErr
+        ? { ok: false, error: fallbackErr.message }
+        : { ok: true, rows: 1 };
+    } else {
+      // Do the real increment in a second write.
+      const { data: row } = await supabase
+        .from("keepalive_ping")
+        .select("ping_count")
+        .eq("id", 1)
+        .maybeSingle();
+      await supabase
+        .from("keepalive_ping")
+        .update({ ping_count: (row?.ping_count ?? 0) + 1 })
+        .eq("id", 1);
+      results["keepalive_ping"] = { ok: true, rows: 1 };
+    }
+  } catch (e) {
+    results["keepalive_ping"] = { ok: false, error: (e as Error).message };
+  }
+
   // Also ping auth (different endpoint from the DB REST API). The call is
   // expected to come back "Auth session missing!" because a cron request
   // has no user cookie — that's a healthy response from the auth endpoint,
