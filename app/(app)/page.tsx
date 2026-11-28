@@ -20,10 +20,12 @@ import type {
   NextStep,
   PendingPayment,
   FinancialSettings,
+  FinancialSnapshot,
 } from "@/types";
 import { assetValue } from "@/types";
 import { Card, CardTitle } from "@/components/ui/Card";
 import { CashflowHistoryChart } from "@/components/dashboard/CashflowHistoryChart";
+import { NetWorthChart } from "@/components/dashboard/NetWorthChart";
 import {
   calcAutoExtra,
   calcDTI,
@@ -75,6 +77,7 @@ export default async function DashboardPage() {
     { data: pendingPaymentsData },
     { data: goalsData },
     { data: nextStepsData },
+    { data: snapshotsData },
     settings,
   ] = await Promise.all([
     supabase.from("debts").select("*").eq("user_id", user.id),
@@ -90,6 +93,12 @@ export default async function DashboardPage() {
     supabase.from("pending_payments").select("*").eq("user_id", user.id),
     supabase.from("goals").select("*").eq("user_id", user.id),
     supabase.from("next_steps").select("*").eq("user_id", user.id),
+    supabase
+      .from("financial_snapshots")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("snapshot_date", { ascending: false })
+      .limit(730),
     getOrCreateSettings(),
   ]);
 
@@ -103,6 +112,7 @@ export default async function DashboardPage() {
   const pendingPayments = (pendingPaymentsData ?? []) as PendingPayment[];
   const goals = (goalsData ?? []) as Goal[];
   const nextSteps = (nextStepsData ?? []) as NextStep[];
+  const snapshots = (snapshotsData ?? []) as FinancialSnapshot[];
 
   const grossMonthly = activeGrossMonthly(streams);
   const bizExpenses = expenses
@@ -419,6 +429,9 @@ export default async function DashboardPage() {
           </div>
         </Card>
       )}
+
+      {/* Net worth history (daily snapshots) */}
+      <NetWorthChart snapshots={snapshots} />
 
       {/* Cashflow over time */}
       <Card>

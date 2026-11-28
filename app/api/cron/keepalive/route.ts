@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { writeDailySnapshots } from "@/lib/snapshots";
 
 // Force this route to be dynamic — we never want a cached cron ping.
 export const dynamic = "force-dynamic";
@@ -133,6 +134,24 @@ export async function GET(request: NextRequest) {
     }
   } catch (e) {
     results["keepalive_ping"] = { ok: false, error: (e as Error).message };
+  }
+
+  // Write daily financial snapshots (per user): total assets, total debt,
+  // business/personal breakdown, liquid cash, net worth. These accumulate
+  // over time so the dashboard can chart the trajectory, and they're real
+  // DB writes, so they also prop open the Supabase pause-detection window.
+  try {
+    const snapResult = await writeDailySnapshots(supabase);
+    results["snapshots"] = {
+      ok: snapResult.errors.length === 0,
+      rows: snapResult.financial_rows + snapResult.debt_rows,
+      error:
+        snapResult.errors.length > 0
+          ? snapResult.errors[0].error
+          : undefined,
+    };
+  } catch (e) {
+    results["snapshots"] = { ok: false, error: (e as Error).message };
   }
 
   // Also ping auth (different endpoint from the DB REST API). The call is

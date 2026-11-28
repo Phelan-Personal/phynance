@@ -255,6 +255,32 @@ export function assetValue(a: { units: number; price_per_unit: number }): number
   return Number(a.units) * Number(a.price_per_unit);
 }
 
+export type FinancialSnapshot = {
+  id: string;
+  user_id: string;
+  snapshot_date: string; // YYYY-MM-DD
+  total_assets: number;
+  total_debt: number;
+  total_debt_business: number;
+  total_debt_personal: number;
+  liquid_cash: number;
+  net_worth: number;
+  asset_count: number;
+  debt_count: number;
+  created_at: string;
+};
+
+export type DebtSnapshot = {
+  id: string;
+  user_id: string;
+  debt_id: string;
+  snapshot_date: string;
+  balance: number;
+  credit_limit: number | null;
+  utilization_pct: number | null;
+  created_at: string;
+};
+
 export type BankScanCategorySummary = Record<
   string,
   { total: number; count: number }
