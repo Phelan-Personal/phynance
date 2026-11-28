@@ -1,7 +1,15 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PREFIXES = ["/login", "/signup", "/forgot-password", "/auth"];
+const PUBLIC_PREFIXES = [
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/auth",
+  // Cron routes handle their own auth via CRON_SECRET; the normal
+  // user-session redirect would turn an automated ping into HTML.
+  "/api/cron",
+];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });

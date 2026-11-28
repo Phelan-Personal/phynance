@@ -54,6 +54,16 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     );
   }
+  if (serviceKey.startsWith("sb_publishable_")) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          "SUPABASE_SERVICE_ROLE_KEY is set to the publishable key — paste the sb_secret_* value instead.",
+      },
+      { status: 500 }
+    );
+  }
 
   const supabase = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },

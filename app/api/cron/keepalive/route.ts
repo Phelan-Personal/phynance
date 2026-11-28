@@ -55,6 +55,18 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     );
   }
+  // A common misconfig: the publishable key was pasted into the service-role
+  // env var. That silently uses the anon Postgres role and every query comes
+  // back "permission denied". Catch it here with a clear message instead.
+  if (serviceKey.startsWith("sb_publishable_")) {
+    const msg =
+      "SUPABASE_SERVICE_ROLE_KEY is set to the publishable key — paste the sb_secret_* value instead.";
+    console.error("[keepalive]", msg);
+    return NextResponse.json(
+      { ok: false, error: msg },
+      { status: 500 }
+    );
+  }
 
   const supabase = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
